@@ -53,3 +53,5 @@ MonoBehaviour:
     icon: {fileID: 1084871627, guid: 7ce2e0a5e49ba2a438274ca3e11baa5e, type: 3}
   - moveName: Hex Shield
     icon: {fileID: 22259439, guid: 7ce2e0a5e49ba2a438274ca3e11baa5e, type: 3}
+  - moveName: Skitter
+    icon: {fileID: -249359785686994497, guid: 7ce2e0a5e49ba2a438274ca3e11baa5e, type: 3}

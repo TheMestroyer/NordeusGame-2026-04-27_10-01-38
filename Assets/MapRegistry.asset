@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 73cefb71e6542424fa82c6f8e0682dfc, type: 3}
+  m_Name: MapRegistry
+  m_EditorClassIdentifier: Assembly-CSharp::MapRegistry
+  entries:
+  - mapId: Dark_Forest
+    prefab: {fileID: 2667433218902943760, guid: 14ff3c518759d804384bc23db5e4cbc1, type: 3}
+  - mapId: Forest
+    prefab: {fileID: 2948153203762856791, guid: 7acd6e6acd65f9e4a8ffd8eb465cc8eb, type: 3}
+  - mapId: Dungeon
+    prefab: {fileID: 2889977219631001740, guid: 7648ff53934f9be40a6837111ef3c866, type: 3}

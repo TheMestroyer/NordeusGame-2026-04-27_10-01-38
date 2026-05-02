@@ -1,8 +1,5 @@
 using System.Collections.Generic;
-using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
-using UnityEngine.InputSystem;
 
 public class BattleUI : MonoBehaviour
 {
@@ -19,21 +16,9 @@ public class BattleUI : MonoBehaviour
     [SerializeField] private UnitHUD playerHUD;
     [SerializeField] private UnitHUD enemyHUD;
 
-    [Header("Tooltip")]
-    [SerializeField] private RectTransform tooltipPanel;
-    [SerializeField] private TMP_Text tooltipName;
-    [SerializeField] private TMP_Text tooltipDescription;
-    [SerializeField] private TMP_Text tooltipManaCost;
-
     private readonly List<MoveButton> _buttons = new();
 
-    private void Awake()
-    {
-        Instance = this;
-        var cg = tooltipPanel.gameObject.AddComponent<CanvasGroup>();
-        cg.blocksRaycasts = false;
-        tooltipPanel.gameObject.SetActive(false);
-    }
+    private void Awake() => Instance = this;
 
     private void Start()
     {
@@ -41,30 +26,20 @@ public class BattleUI : MonoBehaviour
         playerHUD.SetUnit(manager.Player);
         enemyHUD.SetUnit(manager.Enemy);
 
-        if (MoveRegistry.IsReady)
-            BuildButtons(FindObjectOfType<PlayerCombat>());
+        var combat = FindObjectOfType<PlayerCombat>();
+        if (combat == null) { Debug.LogError("BattleUI: no PlayerCombat found."); return; }
+
+        if (combat.UnlockedMoves.Count > 0)
+            BuildButtons(combat);
         else
-            MoveRegistry.OnReady += () => BuildButtons(FindObjectOfType<PlayerCombat>());
+            combat.OnMovesReady += () => BuildButtons(combat);
 
         manager.OnStateChanged += RefreshButtons;
         RefreshButtons(manager.State);
     }
 
-    private void Update()
-    {
-        if (tooltipPanel.gameObject.activeSelf)
-        {
-            Vector2 mouse = Mouse.current.position.ReadValue();
-            tooltipPanel.position = new Vector3(
-                mouse.x + tooltipPanel.sizeDelta.x / 2f,
-                mouse.y + tooltipPanel.sizeDelta.y / 2f, 0f);
-        }
-    }
-
     private void BuildButtons(PlayerCombat combat)
     {
-        if (combat == null) { Debug.LogError("BattleUI: no PlayerCombat found."); return; }
-
         foreach (var move in combat.UnlockedMoves)
         {
             Transform parent = MoveRegistry.GetMoveType(move.Name) switch
@@ -88,14 +63,4 @@ public class BattleUI : MonoBehaviour
         foreach (var btn in _buttons)
             btn.SetInteractable(playerTurn);
     }
-
-    public void ShowTooltip(Move move)
-    {
-        tooltipPanel.gameObject.SetActive(true);
-        tooltipName.text = move.Name;
-        tooltipDescription.text = MoveRegistry.GetDescription(move.Name);
-        tooltipManaCost.text = move.ManaCost > 0 ? $"{move.ManaCost} mana" : "Free";
-    }
-
-    public void HideTooltip() => tooltipPanel.gameObject.SetActive(false);
 }

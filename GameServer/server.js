@@ -251,10 +251,10 @@ const gameData = {
     Witch: {
       id: "Witch",
       name: "Witch",
-      hp: 60,
-      damage: 5,
+      hp: 100,
+      damage: 15,
       defense: 5,
-      magic: 12,
+      magic: 18,
       mana: 60,
       manaRegen: 8,
       xpReward: 30,
@@ -313,51 +313,58 @@ const gameData = {
   player: {
     id: "player",
     name: "Hero",
-    hp: 200,
+    hp: 100,
     damage: 15,
     defense: 10,
     magic: 15,
-    mana: 80,
-    manaRegen: 8,
+    mana: 100,
+    manaRegen: 5,
     startUnlockedMoves: ["Slash"],
   },
-
   levels: [
     {
       id: 1,
       name: "Goblin Camp",
+      mapId: "Forest",
+      xpReward: 300,
       stages: [
-        { stage: 1, enemyId: "GoblinWarrior" },
-        { stage: 2, enemyId: "GoblinMage" },
-        { stage: 3, enemyId: "GoblinWarrior" },
+        { stage: 1, enemyId: "GoblinWarrior", enemyLevel: 1 },
+        { stage: 2, enemyId: "GoblinMage", enemyLevel: 1 },
+        { stage: 3, enemyId: "GoblinWarrior", enemyLevel: 2 },
       ],
     },
     {
       id: 2,
       name: "Haunted Forest",
+      mapId: "Dark_Forest",
+      xpReward: 600,
       stages: [
-        { stage: 1, enemyId: "GoblinWarrior" },
-        { stage: 2, enemyId: "Witch" },
-        { stage: 3, enemyId: "Witch" },
+        { stage: 1, enemyId: "GoblinWarrior", enemyLevel: 2 },
+        { stage: 2, enemyId: "Witch", enemyLevel: 2 },
+        { stage: 3, enemyId: "Witch", enemyLevel: 3 },
       ],
     },
     {
       id: 3,
       name: "Spider Cavern",
+      mapId: "Dark_Forest",
+      xpReward: 1200,
       stages: [
-        { stage: 1, enemyId: "GoblinMage" },
-        { stage: 2, enemyId: "GiantSpider" },
-        { stage: 3, enemyId: "GiantSpider" },
+        { stage: 1, enemyId: "GoblinMage", enemyLevel: 3 },
+        { stage: 2, enemyId: "GiantSpider", enemyLevel: 3 },
+        { stage: 3, enemyId: "GiantSpider", enemyLevel: 4 },
       ],
     },
     {
       id: 4,
       name: "Dragon's Lair",
+      mapId: "Dungeon",
+      xpReward: 2500,
       stages: [
-        { stage: 1, enemyId: "GoblinWarrior" },
-        { stage: 2, enemyId: "GoblinMage" },
-        { stage: 3, enemyId: "Witch" },
-        { stage: 4, enemyId: "Dragon" },
+        { stage: 1, enemyId: "GoblinWarrior", enemyLevel: 4 },
+        { stage: 2, enemyId: "GoblinMage", enemyLevel: 4 },
+        { stage: 3, enemyId: "Witch", enemyLevel: 5 },
+        { stage: 4, enemyId: "Dragon", enemyLevel: 6 },
       ],
     },
   ],
@@ -432,6 +439,15 @@ function selectEnemyMove(enemyData, currentMana, state) {
   return gameData.moves[enemyData.moves[0]].name;
 }
 
+// Maps the enemy's internal move keys (e.g. "DirtyKick") to display names ("Dirty Kick")
+// for client responses, while leaving the source data untouched so AI lookups still work.
+function enemyResponse(enemy) {
+  return {
+    ...enemy,
+    moves: enemy.moves.map((k) => gameData.moves[k]?.name || k),
+  };
+}
+
 app.get("/progression", (req, res) => res.json(progressionConfig));
 app.patch("/progression", (req, res) => {
   if (req.body.statBuffPerLevel)
@@ -461,19 +477,21 @@ app.get("/moves/:name", (req, res) => {
 });
 
 app.get("/enemies", (req, res) =>
-  res.json({ items: Object.values(gameData.enemies) }),
+  res.json({ items: Object.values(gameData.enemies).map(enemyResponse) }),
 );
 
 app.get("/enemies/:id", (req, res) => {
   const enemy = gameData.enemies[req.params.id];
-  enemy ? res.json(enemy) : res.status(404).json({ error: "Enemy not found" });
+  enemy
+    ? res.json(enemyResponse(enemy))
+    : res.status(404).json({ error: "Enemy not found" });
 });
 
 app.get("/enemies/:id/stats", (req, res) => {
   const enemy = gameData.enemies[req.params.id];
   if (!enemy) return res.status(404).json({ error: "Enemy not found" });
   const level = Math.max(1, parseInt(req.query.level) || 1);
-  res.json({ ...applyLevelBuffs(enemy, level), level });
+  res.json({ ...enemyResponse(applyLevelBuffs(enemy, level)), level });
 });
 
 app.get("/player/base-stats", (req, res) => res.json(gameData.player));
@@ -504,9 +522,13 @@ app.get("/levels/:id/full", (req, res) => {
   const stages = lvl.stages.map((stage) => {
     const enemy = gameData.enemies[stage.enemyId];
     if (!enemy) return stage;
+    const enemyLevel = Math.max(1, stage.enemyLevel || 1);
     return {
       ...stage,
-      enemy: { ...applyLevelBuffs(enemy, lvl.id), level: lvl.id },
+      enemy: {
+        ...enemyResponse(applyLevelBuffs(enemy, enemyLevel)),
+        level: enemyLevel,
+      },
     };
   });
   res.json({ ...lvl, stages });

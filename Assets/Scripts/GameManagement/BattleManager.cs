@@ -16,11 +16,13 @@ public class BattleManager : MonoBehaviour
     [SerializeField] private BattleAnimator battleAnimator;
     [SerializeField] private ParticleSystem spawnParticles;
     [SerializeField] private MapLoader mapLoader;
+    [SerializeField] private MoveRewardAnimator rewardAnimator;
     [SerializeField] private float enemyTurnDelay = 1.2f;
     [SerializeField] private float stageClearPause = 1.2f;
 
     public BattleState State { get; private set; }
     public event Action<BattleState> OnStateChanged;
+    public event Action OnVictory;
 
     public BattleUnit Player => playerUnit;
     public BattleUnit Enemy => enemyUnit;
@@ -40,6 +42,9 @@ public class BattleManager : MonoBehaviour
 
     private IEnumerator Initialize()
     {
+        SaveSystem.Load();
+        AudioManager.PlayBattleMusic();
+
         bool movesDone = false;
         bool playerDone = false;
 
@@ -50,11 +55,22 @@ public class BattleManager : MonoBehaviour
         else
             movesDone = true;
 
-        GameServerClient.Instance.GetPlayerBaseStats(
-            data => { GameServerClient.ApplyPlayerData(playerUnit, data); playerDone = true; },
+        GameServerClient.Instance.GetPlayerStats(PlayerProfile.Xp,
+            data =>
+            {
+                GameServerClient.ApplyPlayerData(playerUnit, data);
+                PlayerProfile.ApplyServerData(data);
+                PlayerProgress.InitializeIfEmpty(data.startUnlockedMoves);
+                PlayerLoadout.InitializeIfEmpty(PlayerProgress.UnlockedMoves);
+                playerDone = true;
+            },
             err => { Debug.LogError(err); playerDone = true; });
 
         yield return new WaitUntil(() => movesDone && playerDone);
+
+        playerUnit.GetComponent<PlayerCombat>()?.RebuildMovesFromLoadout();
+
+        BattleContext.EnemyXpGained = 0;
 
         if (BattleContext.Level != null)
         {
@@ -79,7 +95,8 @@ public class BattleManager : MonoBehaviour
             enemySpriteRenderer.enabled = false;
 
         bool done = false;
-        GameServerClient.Instance.GetEnemyStats(stage.enemyId, BattleContext.Level.id,
+        int level = Mathf.Max(1, stage.enemyLevel);
+        GameServerClient.Instance.GetEnemyStats(stage.enemyId, level,
             data => { GameServerClient.ApplyEnemyData(enemyUnit, data); done = true; },
             err => { Debug.LogError(err); done = true; });
 
@@ -92,6 +109,7 @@ public class BattleManager : MonoBehaviour
         {
             spawnParticles.transform.position = enemyUnit.transform.position;
             spawnParticles.Play();
+            AudioManager.Play(SfxId.EnemySpawn);
             yield return new WaitForSeconds(0.45f);
         }
 
@@ -161,17 +179,41 @@ public class BattleManager : MonoBehaviour
 
     private IEnumerator TryAdvanceStage()
     {
+        bool gotData = false;
+        string[] enemyMoveNames = null;
+        int xpReward = 0;
+
+        GameServerClient.Instance.GetEnemy(enemyId,
+            data => { xpReward = data.xpReward; enemyMoveNames = data.moves; gotData = true; },
+            err => { Debug.LogWarning(err); gotData = true; });
+        yield return new WaitUntil(() => gotData);
+
+        BattleContext.EnemyXpGained += xpReward;
+
+        var newlyUnlocked = PlayerProgress.RecordKill(enemyId, enemyMoveNames);
+        if (newlyUnlocked.Count > 0)
+        {
+            BattleLog.Log("New abilities unlocked!", BattleLog.LogType.System);
+            AudioManager.Play(SfxId.MoveUnlocked);
+            if (rewardAnimator != null)
+                yield return rewardAnimator.PlayReward(enemyUnit.transform.position, newlyUnlocked);
+            SaveSystem.Save();
+        }
+
         if (BattleContext.Level != null &&
             BattleContext.StageIndex + 1 < BattleContext.Level.stages.Length)
         {
             BattleContext.StageIndex++;
             BattleLog.Log($"— Stage {BattleContext.StageIndex + 1} —", BattleLog.LogType.System);
+            AudioManager.Play(SfxId.StageClear);
             yield return LoadEnemy(BattleContext.CurrentStage, playEffect: true);
             SetState(BattleState.PlayerTurn);
         }
         else
         {
-            BattleLog.Log("Victory! All stages cleared.", BattleLog.LogType.System);
+            yield return new WaitForSeconds(0.5f);
+            AudioManager.Play(SfxId.Victory);
+            OnVictory?.Invoke();
             SetState(BattleState.BattleOver);
         }
     }
@@ -190,9 +232,25 @@ public class BattleManager : MonoBehaviour
 
         bool isMelee = MoveRegistry.GetMoveType(move.Name) == MoveType.Melee;
         if (isMelee && battleAnimator != null)
-            yield return battleAnimator.PlayMeleeAttack(playerAttacks, () => move.TryExecute(user, target));
+            yield return battleAnimator.PlayMeleeAttack(playerAttacks, () =>
+            {
+                PlayMoveSfx(move);
+                move.TryExecute(user, target);
+            });
         else
+        {
+            PlayMoveSfx(move);
             move.TryExecute(user, target);
+        }
+    }
+
+    private static void PlayMoveSfx(Move move)
+    {
+        switch (move.DamageType)
+        {
+            case DamageType.Physical: AudioManager.Play(SfxId.HitPhysical); break;
+            case DamageType.Magic: AudioManager.Play(SfxId.HitMagic); break;
+        }
     }
 
     private void SetState(BattleState next)

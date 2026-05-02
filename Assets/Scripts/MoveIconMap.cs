@@ -12,16 +12,18 @@ public class MoveIconMap : ScriptableObject
     }
 
     [SerializeField] private List<Entry> entries = new();
-
     private Dictionary<string, Sprite> _lookup;
 
     public Sprite GetIcon(string moveName)
     {
+        if (string.IsNullOrEmpty(moveName)) return null;
+
         if (_lookup == null)
         {
             _lookup = new();
             foreach (var e in entries)
-                _lookup[e.moveName] = e.icon;
+                if (!string.IsNullOrEmpty(e.moveName))
+                    _lookup[e.moveName] = e.icon;
         }
         _lookup.TryGetValue(moveName, out var sprite);
         return sprite;

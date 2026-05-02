@@ -46,6 +46,7 @@ public class BattleUnit : MonoBehaviour
     public bool IsAlive => HP > 0;
 
     private readonly List<StatModifier> _modifiers = new();
+    public IReadOnlyList<StatModifier> Modifiers => _modifiers;
 
     public void Initialize(string name, int hp, int mana, int attack, int defense, int magic)
     {
@@ -70,7 +71,12 @@ public class BattleUnit : MonoBehaviour
             isPlayer ? BattleLog.LogType.Enemy : BattleLog.LogType.Player);
 
         if (actual > 0) OnHit?.Invoke(actual);
-        if (!IsAlive) OnDeath?.Invoke();
+
+        if (!IsAlive)
+        {
+            AudioManager.Play(isPlayer ? SfxId.PlayerDeath : SfxId.EnemyDeath);
+            OnDeath?.Invoke();
+        }
     }
 
     public void Heal(int amount)
@@ -78,6 +84,7 @@ public class BattleUnit : MonoBehaviour
         int actual = Mathf.Min(amount, MaxHP - HP);
         HP = Mathf.Min(MaxHP, HP + actual);
         BattleLog.Log($"{UnitName} recovers {actual} HP.  (HP {HP}/{MaxHP})", BattleLog.LogType.Heal);
+        if (actual > 0) AudioManager.Play(SfxId.Heal);
     }
 
     public bool SpendMana(int amount)
@@ -102,6 +109,7 @@ public class BattleUnit : MonoBehaviour
     {
         _modifiers.Add(new StatModifier(stat, multiplier, duration));
         OnStatModifierApplied?.Invoke(stat, multiplier, duration);
+        AudioManager.Play(multiplier >= 1f ? SfxId.Buff : SfxId.Debuff);
     }
 
     public void TickModifiers()

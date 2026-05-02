@@ -65,6 +65,7 @@ public class GameServerClient : MonoBehaviour
     {
         public int stage;
         public string enemyId;
+        public int enemyLevel;
         public EnemyData enemy;
     }
 
@@ -74,6 +75,7 @@ public class GameServerClient : MonoBehaviour
         public int id;
         public string name;
         public string mapId;
+        public int xpReward;
         public StageData[] stages;
     }
 
@@ -121,6 +123,12 @@ public class GameServerClient : MonoBehaviour
     {
         public string moveName;
         public string state;
+    }
+
+    public struct LevelUpResult
+    {
+        public bool leveledUp;
+        public int newLevel;
     }
 
     [Serializable] private class MoveList { public MoveData[] items; }

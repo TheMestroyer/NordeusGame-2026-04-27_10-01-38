@@ -28,8 +28,8 @@ public class MoveButton : MonoBehaviour, IPointerEnterHandler, IPointerExitHandl
 
     public void OnPointerEnter(PointerEventData _)
     {
-        if (_move != null) BattleUI.Instance.ShowTooltip(_move);
+        if (_move != null) TooltipUI.Show(_move);
     }
 
-    public void OnPointerExit(PointerEventData _) => BattleUI.Instance.HideTooltip();
+    public void OnPointerExit(PointerEventData _) => TooltipUI.Hide();
 }
